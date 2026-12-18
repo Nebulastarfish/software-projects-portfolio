@@ -1,0 +1,79 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile, theme configuration, layout preferences and device connection settings",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 256 },
+        "displayName": { "type": "string", "maxLength": 128 },
+        "theme": { "type": "string", "enum": ["dark", "light", "system"] },
+        "layout": {
+          "type": "object",
+          "properties": {
+            "density": { "type": "string", "enum": ["comfortable", "compact"] },
+            "terminalLayout": { "type": "string", "enum": ["split", "stacked"] },
+            "defaultTab": { "type": "string", "maxLength": 64 },
+            "terminalFontSize": { "type": "string", "enum": ["small", "medium", "large"] },
+            "showEnvironmentBanner": { "type": "boolean" },
+            "voiceFeedback": { "type": "boolean" }
+          }
+        },
+        "defaultDevice": { "type": "string", "enum": ["windows", "phone", "both"] },
+        "phoneIp": { "type": "string", "maxLength": 64 },
+        "phonePort": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "updatedAt"]
+    },
+    "CloudWorkflow": {
+      "title": "CloudWorkflow",
+      "description": "Saved multi-step automated workflow routine synced across devices",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 128 },
+        "description": { "type": "string", "maxLength": 500 },
+        "trigger": { "type": "string", "maxLength": 64 },
+        "stepsCount": { "type": "number" },
+        "steps": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "name", "steps", "createdAt", "updatedAt"]
+    },
+    "CloudDriveBookmark": {
+      "title": "CloudDriveBookmark",
+      "description": "Google Drive files picked or linked into offline AI automation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "fileId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 256 },
+        "mimeType": { "type": "string", "maxLength": 128 },
+        "webViewLink": { "type": "string", "maxLength": 1024 },
+        "iconUrl": { "type": "string", "maxLength": 1024 },
+        "sizeBytes": { "type": "string", "maxLength": 64 },
+        "pickedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "fileId", "name", "pickedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profile settings document"
+    },
+    "/users/{userId}/workflows/{workflowId}": {
+      "schema": "CloudWorkflow",
+      "description": "User custom automation workflows"
+    },
+    "/users/{userId}/driveBookmarks/{bookmarkId}": {
+      "schema": "CloudDriveBookmark",
+      "description": "User Google Drive and Google Picker file bookmarks"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "notes-search-engine",
+  "version": "1.0.0",
+  "description": "High-performance Obsidian-style search engine with AST query parsing, fuzzy ranking, and context snippets",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "test": "node --experimental-strip-types test/search.test.ts",
+    "demo": "node --experimental-strip-types demo.ts"
+  },
+  "keywords": [
+    "search",
+    "fuzzy",
+    "notes",
+    "obsidian",
+    "ast-parser",
+    "snippets"
+  ],
+  "license": "MIT"
+}

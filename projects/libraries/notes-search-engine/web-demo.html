@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Notes Search Engine (Obsidian Architecture)</title>
+  <style>
+    :root {
+      --bg-primary: #1e1e2e;
+      --bg-secondary: #252538;
+      --bg-card: #2f2f45;
+      --text-primary: #cdd6f4;
+      --text-muted: #a6adc8;
+      --accent: #89b4fa;
+      --accent-glow: rgba(137, 180, 250, 0.2);
+      --highlight-bg: #f9e2af;
+      --highlight-text: #11111b;
+      --border: #45475a;
+      --tag-bg: #363a4f;
+      --tag-text: #b4befe;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      padding: 2rem;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 850px;
+    }
+
+    header {
+      margin-bottom: 2rem;
+      text-align: center;
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      margin-bottom: 0.5rem;
+      color: var(--accent);
+    }
+
+    p.subtitle {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+
+    .search-box {
+      position: relative;
+      margin-bottom: 1rem;
+    }
+
+    input.search-input {
+      width: 100%;
+      padding: 1rem 1.2rem;
+      font-size: 1.05rem;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-primary);
+      outline: none;
+      transition: all 0.2s ease;
+    }
+
+    input.search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .chips-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .chip {
+      background: var(--tag-bg);
+      color: var(--tag-text);
+      font-size: 0.8rem;
+      padding: 0.3rem 0.6rem;
+      border-radius: 4px;
+      cursor: pointer;
+      user-select: none;
+      border: 1px solid transparent;
+      transition: border 0.15s ease;
+    }
+
+    .chip:hover {
+      border-color: var(--accent);
+    }
+
+    .results-count {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      margin-bottom: 1rem;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border-radius: 8px;
+      padding: 1.2rem;
+      margin-bottom: 1rem;
+      border: 1px solid var(--border);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.5rem;
+    }
+
+    .card-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .card-path {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .tags {
+      display: flex;
+      gap: 0.4rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .tag-pill {
+      font-size: 0.75rem;
+      background: var(--tag-bg);
+      color: var(--tag-text);
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+    }
+
+    .snippet {
+      font-size: 0.9rem;
+      line-height: 1.5;
+      background: var(--bg-secondary);
+      padding: 0.6rem 0.8rem;
+      border-radius: 6px;
+      margin-top: 0.5rem;
+      border-left: 3px solid var(--accent);
+      color: #bac2de;
+    }
+
+    mark.suggestion-highlight {
+      background: var(--highlight-bg);
+      color: var(--highlight-text);
+      font-weight: 600;
+      padding: 0.1rem 0.25rem;
+      border-radius: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Notes Search Engine</h1>
+      <p class="subtitle">AST Query Parser, Scoped Operators, and Subsequence Ranking reverse-engineered from Obsidian</p>
+    </header>
+
+    <div class="search-box">
+      <input type="text" id="queryInput" class="search-input" placeholder="Search notes... (e.g. file:Agent, tag:#ai, [status:active], &quot;exact phrase&quot;)" autofocus />
+    </div>
+
+    <div class="chips-row">
+      <span class="chip" onclick="setQuery('search engine')">search engine</span>
+      <span class="chip" onclick="setQuery('file:Agent')">file:Agent</span>
+      <span class="chip" onclick="setQuery('tag:#cooking')">tag:#cooking</span>
+      <span class="chip" onclick="setQuery('path:Daily')">path:Daily</span>
+      <span class="chip" onclick="setQuery('[status: active]')">[status: active]</span>
+      <span class="chip" onclick="setQuery('tag:#ai OR tag:#cooking')">tag:#ai OR tag:#cooking</span>
+      <span class="chip" onclick="setQuery('-tag:#draft &quot;firmware&quot;')">-tag:#draft "firmware"</span>
+      <span class="chip" onclick="setQuery('/Tuscan.*Pasta/')">/Tuscan.*Pasta/</span>
+    </div>
+
+    <div id="resultsCount" class="results-count">Type a query to search</div>
+    <div id="resultsList"></div>
+  </div>
+
+  <script type="module">
+    import { NotesSearchEngine, renderHighlightedHTML } from './src/index.ts';
+
+    const engine = new NotesSearchEngine();
+
+    engine.addMarkdownNote(
+      '1',
+      'Systems/AI/Agent-Architecture.md',
+      `---\ntitle: Agent Architecture\ntags: [ai, agents, architecture]\nstatus: active\n---\n# Agent Architecture\nAutonomous coding systems require structured tools and fast context retrieval.\n\n## Search Engine\nThe search engine utilizes an AST query parser and fuzzy subsequence matching.\nIt supports fast in-memory indexing and live suggestions.`
+    );
+
+    engine.addMarkdownNote(
+      '2',
+      'Daily/2026-10-22.md',
+      `---\ntitle: Daily Engineering Log\ntags: [journal, personal]\nstatus: completed\n---\n# Notes for Today\nReverse engineered Obsidian search architecture.\nImplemented full parser and token scoring.\nTested snippets and interval highlights.`
+    );
+
+    engine.addMarkdownNote(
+      '3',
+      'Culinary/Recipes/Tuscan-Pasta.md',
+      `---\ntitle: Tuscan Garlic Herb Pasta\ntags: [cooking, recipe, italian]\nstatus: published\n---\n# Authentic Tuscan Garlic Herb Pasta\nCombine minced garlic with olive oil and chopped fresh basil.\nToss with freshly cooked pasta and serve.`
+    );
+
+    engine.addMarkdownNote(
+      '4',
+      'Systems/Hardware/Embedded-Diagnostics.md',
+      `---\ntitle: Embedded Firmware Diagnostics\ntags: [hardware, firmware]\nstatus: draft\n---\n# Embedded Firmware Diagnostics\nHardware debugging over JTAG and SWD interfaces.\nAnalyze flash memory dumps and bootloader integrity.`
+    );
+
+    const input = document.getElementById('queryInput');
+    const countEl = document.getElementById('resultsCount');
+    const listEl = document.getElementById('resultsList');
+
+    function performSearch() {
+      const q = input.value.trim();
+      if (!q) {
+        listEl.innerHTML = '';
+        countEl.textContent = 'Enter a query or click an example above';
+        return;
+      }
+
+      const results = engine.search(q);
+      countEl.textContent = `Found ${results.length} note${results.length === 1 ? '' : 's'}`;
+
+      listEl.innerHTML = results.map(r => {
+        const fileHl = renderHighlightedHTML(r.document.file, r.fileMatches);
+        const tagsHtml = (r.document.tags || []).map(t => `<span class="tag-pill">${t}</span>`).join('');
+        const snippetsHtml = r.snippets.map(s => {
+          const hl = renderHighlightedHTML(s.text.trim(), s.matches);
+          const prefix = s.hasPrefixEllipsis ? '...' : '';
+          const suffix = s.hasSuffixEllipsis ? '...' : '';
+          return `<div class="snippet"><small style="color:var(--text-muted);margin-right:6px">L${s.line}:</small>${prefix}${hl}${suffix}</div>`;
+        }).join('');
+
+        return `
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">${fileHl}</span>
+              <span class="card-path">${r.document.path}</span>
+            </div>
+            <div class="tags">${tagsHtml}</div>
+            ${snippetsHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    input.addEventListener('input', performSearch);
+    window.setQuery = function(q) {
+      input.value = q;
+      performSearch();
+    };
+
+    performSearch();
+  </script>
+</body>
+</html>

@@ -1,0 +1,96 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection test document
+    match /test/{docId} {
+      allow get: if true;
+    }
+
+    // User Profile Document
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.email is string && data.email.size() <= 256 &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 128)) &&
+             (!('theme' in data) || data.theme in ['dark', 'light', 'system']) &&
+             (!('layout' in data) || data.layout is map) &&
+             (!('defaultDevice' in data) || data.defaultDevice in ['windows', 'phone', 'both']) &&
+             (!('phoneIp' in data) || (data.phoneIp is string && data.phoneIp.size() <= 64)) &&
+             (!('phonePort' in data) || (data.phonePort is number && data.phonePort >= 1 && data.phonePort <= 65535)) &&
+             data.updatedAt is string;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUserProfile(incoming());
+      allow update: if isOwner(userId) && isValidId(userId) && isValidUserProfile(incoming()) && incoming().userId == existing().userId;
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Subcollection: Custom Workflows
+      function isValidWorkflow(data) {
+        return data.id is string && data.id.size() <= 128 &&
+               data.userId is string && data.userId == request.auth.uid &&
+               data.name is string && data.name.size() > 0 && data.name.size() <= 128 &&
+               (!('description' in data) || (data.description is string && data.description.size() <= 500)) &&
+               (!('trigger' in data) || (data.trigger is string && data.trigger.size() <= 64)) &&
+               data.steps is list && data.steps.size() <= 50 &&
+               data.createdAt is string && data.updatedAt is string;
+      }
+
+      match /workflows/{workflowId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(workflowId);
+        allow create: if isOwner(userId) && isValidId(workflowId) && isValidWorkflow(incoming()) && incoming().userId == userId;
+        allow update: if isOwner(userId) && isValidId(workflowId) && isValidWorkflow(incoming()) && incoming().userId == existing().userId;
+        allow delete: if isOwner(userId) && isValidId(workflowId);
+      }
+
+      // Subcollection: Drive & Picker Bookmarks
+      function isValidDriveBookmark(data) {
+        return data.id is string && data.id.size() <= 128 &&
+               data.userId is string && data.userId == request.auth.uid &&
+               data.fileId is string && data.fileId.size() <= 128 &&
+               data.name is string && data.name.size() <= 256 &&
+               (!('mimeType' in data) || (data.mimeType is string && data.mimeType.size() <= 128)) &&
+               (!('webViewLink' in data) || (data.webViewLink is string && data.webViewLink.size() <= 1024)) &&
+               (!('iconUrl' in data) || (data.iconUrl is string && data.iconUrl.size() <= 1024)) &&
+               (!('sizeBytes' in data) || (data.sizeBytes is string && data.sizeBytes.size() <= 64)) &&
+               data.pickedAt is string;
+      }
+
+      match /driveBookmarks/{bookmarkId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(bookmarkId);
+        allow create: if isOwner(userId) && isValidId(bookmarkId) && isValidDriveBookmark(incoming()) && incoming().userId == userId;
+        allow update: if isOwner(userId) && isValidId(bookmarkId) && isValidDriveBookmark(incoming()) && incoming().userId == existing().userId;
+        allow delete: if isOwner(userId) && isValidId(bookmarkId);
+      }
+    }
+  }
+}

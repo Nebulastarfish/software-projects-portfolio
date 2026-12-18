@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Snake</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app">
+      <section class="panel">
+        <header class="panel__header">
+          <div>
+            <h1>Snake</h1>
+            <p class="subtitle">Classic grid movement, food, score, and restart.</p>
+          </div>
+          <div class="stats" aria-label="Game status">
+            <div class="stat">
+              <span class="stat__label">Score</span>
+              <strong id="score">0</strong>
+            </div>
+            <div class="stat">
+              <span class="stat__label">Best</span>
+              <strong id="best-score">0</strong>
+            </div>
+          </div>
+        </header>
+
+        <div class="status-row">
+          <p id="status" class="status" aria-live="polite">Press any arrow key or WASD to start.</p>
+          <div class="actions">
+            <button id="pause-button" type="button">Pause</button>
+            <button id="restart-button" type="button">Restart</button>
+          </div>
+        </div>
+
+        <div
+          id="board"
+          class="board"
+          role="grid"
+          aria-label="Snake game board"
+        ></div>
+
+        <section class="controls" aria-label="On-screen controls">
+          <button type="button" data-direction="up">Up</button>
+          <div class="controls__middle">
+            <button type="button" data-direction="left">Left</button>
+            <button type="button" data-direction="down">Down</button>
+            <button type="button" data-direction="right">Right</button>
+          </div>
+        </section>
+
+        <section class="help">
+          <p>Controls: Arrow keys or WASD. Space or P pauses and resumes.</p>
+          <p>Rules: Eat food to grow. Hitting a wall or yourself ends the run.</p>
+        </section>
+      </section>
+    </main>
+
+    <script type="module" src="./snake.js"></script>
+  </body>
+</html>
